@@ -62,7 +62,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     UsernamePasswordAuthenticationToken autenticacion =
                             new UsernamePasswordAuthenticationToken(
-                                    email,
+                                    new UsuarioAutenticado(
+                                            email,
+                                            claims.get("numRut", Integer.class)
+                                    ),
                                     null,
                                     List.of(
                                             new SimpleGrantedAuthority(autoridad)

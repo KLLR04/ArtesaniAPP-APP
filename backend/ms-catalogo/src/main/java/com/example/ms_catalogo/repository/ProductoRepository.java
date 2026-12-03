@@ -19,6 +19,20 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
 
     List<Producto> findByCategoria_IdCategoria(Integer idCategoria);
 
+    boolean existsByCategoria_IdCategoria(Integer idCategoria);
+
+    // ==========================================
+    // BUSCAR POR NOMBRE, DESCRIPCION O CATEGORIA
+    // ==========================================
+
+    @Query("""
+            SELECT p FROM Producto p
+            WHERE LOWER(p.nombre) LIKE LOWER(CONCAT('%', :texto, '%'))
+               OR LOWER(p.descripcion) LIKE LOWER(CONCAT('%', :texto, '%'))
+               OR LOWER(p.categoria.nombre) LIKE LOWER(CONCAT('%', :texto, '%'))
+            """)
+    List<Producto> buscar(@Param("texto") String texto);
+
     // ==========================================
     // DESCONTAR STOCK DE FORMA ATOMICA
     // ==========================================

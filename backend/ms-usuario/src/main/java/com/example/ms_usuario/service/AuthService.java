@@ -43,7 +43,7 @@ public class AuthService {
         }
 
         Usuario usuario = usuarioRepository
-                .findByEmail(datos.email())
+                .findByEmail(UsuarioService.normalizarEmail(datos.email()))
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED,
                         "Credenciales incorrectas"
@@ -56,6 +56,14 @@ public class AuthService {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Credenciales incorrectas"
+            );
+        }
+
+        // Igual que la app: una cuenta bloqueada no puede iniciar sesion
+        if (usuario.isBloqueado()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Tu cuenta está bloqueada. Contacta con la tienda."
             );
         }
 
@@ -74,7 +82,8 @@ public class AuthService {
                 usuario.getNombre(),
                 usuario.getApellido(),
                 usuario.getEmail(),
-                rol
+                rol,
+                usuario.esAdministrador()
         );
     }
 }

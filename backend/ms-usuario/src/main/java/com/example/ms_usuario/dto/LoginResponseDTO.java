@@ -7,6 +7,8 @@ public record LoginResponseDTO(
         String nombre,
         String apellido,
         String email,
-        String rol
+        String rol,
+        // La app abre el panel de administracion cuando es true
+        boolean administrador
 ) {
 }

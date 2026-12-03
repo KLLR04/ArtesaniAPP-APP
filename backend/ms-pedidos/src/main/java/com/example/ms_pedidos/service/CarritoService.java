@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -287,21 +289,56 @@ public class CarritoService {
 
     private CarritoResponse construirRespuesta(Carrito carrito) {
 
-        List<DetalleCarritoResponse> productos =
-                detalleCarritoRepository
-                        .findByCarrito_IdCarrito(
-                                carrito.getIdCarrito()
-                        )
-                        .stream()
-                        .map(detalle -> new DetalleCarritoResponse(
-                                detalle.getProductoId(),
-                                detalle.getCantidad()
-                        ))
-                        .toList();
+        List<DetalleCarritoResponse> productos = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        int unidades = 0;
+
+        for (DetalleCarrito detalle : detalleCarritoRepository
+                .findByCarrito_IdCarrito(carrito.getIdCarrito())) {
+            ProductoCatalogoResponse producto;
+            try {
+                producto = catalogoClient.obtenerProducto(detalle.getProductoId());
+            } catch (ResponseStatusException error) {
+                if (error.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                    // Igual que la app: si el administrador borro el
+                    // articulo, se retira tambien de los carritos
+                    detalleCarritoRepository.delete(detalle);
+                    continue;
+                }
+                throw error;
+            }
+            BigDecimal precio = producto.precio() == null ? BigDecimal.ZERO : producto.precio();
+            BigDecimal subtotal = precio.multiply(BigDecimal.valueOf(detalle.getCantidad()));
+            total = total.add(subtotal);
+            unidades += detalle.getCantidad();
+            productos.add(new DetalleCarritoResponse(
+                    detalle.getProductoId(),
+                    producto.nombre(),
+                    producto.imagenUrl(),
+                    precio,
+                    detalle.getCantidad(),
+                    subtotal
+            ));
+        }
 
         return new CarritoResponse(
                 carrito.getIdCarrito(),
-                productos
+                productos,
+                unidades,
+                total
         );
+    }
+
+    // ==========================================
+    // VACIAR CARRITO
+    // ==========================================
+    @Transactional
+    public CarritoResponse vaciarCarrito(Integer numRut) {
+        Carrito carrito = buscarOCrearCarrito(numRut);
+        detalleCarritoRepository.deleteAll(
+                detalleCarritoRepository.findByCarrito_IdCarrito(carrito.getIdCarrito())
+        );
+        detalleCarritoRepository.flush();
+        return construirRespuesta(carrito);
     }
 }

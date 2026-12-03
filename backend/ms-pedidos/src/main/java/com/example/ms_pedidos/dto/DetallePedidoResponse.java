@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 
 public record DetallePedidoResponse(
         Integer productoId,
+        String nombre,
+        String imagenUrl,
         Integer cantidad,
         BigDecimal precioUnitario,
         BigDecimal subtotal

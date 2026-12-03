@@ -8,4 +8,6 @@ import java.util.List;
 public interface PedidoRepository extends JpaRepository<Pedido, Integer> {
 
     List<Pedido> findByUsuarioNumRut(Integer usuarioNumRut);
+
+    List<Pedido> findByEstado(String estado);
 }
