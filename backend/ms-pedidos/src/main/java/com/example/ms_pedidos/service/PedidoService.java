@@ -30,6 +30,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Service
 public class PedidoService {
@@ -112,8 +114,18 @@ public class PedidoService {
                 );
             }
 
-            ProductoCatalogoResponse producto =
-                    catalogoClient.obtenerProducto(productoId);
+            ProductoCatalogoResponse producto;
+            try {
+                producto = catalogoClient.obtenerProducto(productoId);
+            } catch (ResponseStatusException error) {
+                if (error.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Un articulo del carrito ya no existe. Revisa el carrito y vuelve a intentarlo"
+                    );
+                }
+                throw error;
+            }
 
             if (!"S".equalsIgnoreCase(
                     producto.disponibilidad())) {
@@ -150,6 +162,8 @@ public class PedidoService {
             productosPedido.add(
                     new DetallePedidoResponse(
                             productoId,
+                            recortar(producto.nombre(), 100),
+                            recortar(producto.imagenUrl(), 255),
                             cantidad,
                             producto.precio(),
                             subtotal
@@ -158,10 +172,10 @@ public class PedidoService {
         }
 
         // ==========================================
-        // VALIDAR LIMITE DE LOS CAMPOS DECIMAL(6,0)
+        // VALIDAR LIMITE DE LOS CAMPOS DECIMAL(10,0)
         // ==========================================
 
-        BigDecimal maximo = new BigDecimal("999999");
+        BigDecimal maximo = new BigDecimal("9999999999");
 
         if (total.compareTo(maximo) > 0) {
             throw new ResponseStatusException(
@@ -211,6 +225,8 @@ public class PedidoService {
                     producto.precioUnitario()
             );
             detallePedido.setSubtotal(producto.subtotal());
+            detallePedido.setNombreProducto(producto.nombre());
+            detallePedido.setImagenUrl(producto.imagenUrl());
 
             detallePedidoRepository.save(detallePedido);
         }
@@ -245,13 +261,69 @@ public class PedidoService {
         // DEVOLVER EL PEDIDO CREADO
         // ==========================================
 
-        return new PedidoResponse(
-                pedido.getIdPedido(),
-                pedido.getFechaPedido(),
-                pedido.getEstado(),
-                pedido.getTotalAPagar(),
-                productosPedido
-        );
+        return construirRespuesta(pedido, productosPedido);
+    }
+
+    // ==========================================
+    // ADMINISTRACION: LISTAR TODOS LOS PEDIDOS
+    // ==========================================
+
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> listarTodos(String estado) {
+        List<Pedido> pedidos = estado == null || estado.isBlank()
+                ? pedidoRepository.findAll()
+                : pedidoRepository.findByEstado(validarEstado(estado));
+        return pedidos.stream()
+                .sorted(Comparator.comparing(Pedido::getIdPedido).reversed())
+                .map(this::construirRespuestaPedido)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PedidoResponse obtenerPedidoAdmin(Integer idPedido) {
+        return construirRespuestaPedido(buscarPedido(idPedido));
+    }
+
+    // ==========================================
+    // ADMINISTRACION: CAMBIAR ESTADO
+    // P = Pendiente, E = Enviado, R = Recibido
+    // ==========================================
+
+    @Transactional
+    public PedidoResponse cambiarEstado(Integer idPedido, String estado) {
+        Pedido pedido = buscarPedido(idPedido);
+        pedido.setEstado(validarEstado(estado));
+        return construirRespuestaPedido(pedidoRepository.save(pedido));
+    }
+
+    private Pedido buscarPedido(Integer idPedido) {
+        if (idPedido == null || idPedido <= 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "El ID del pedido no es valido"
+            );
+        }
+        return pedidoRepository.findById(idPedido)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Pedido no encontrado"
+                ));
+    }
+
+    private String validarEstado(String estado) {
+        String valor = estado == null ? "" : estado.trim().toUpperCase(Locale.ROOT);
+        if (!List.of("P", "E", "R").contains(valor)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Estado invalido. Use P (Pendiente), E (Enviado) o R (Recibido)"
+            );
+        }
+        return valor;
+    }
+
+    private static String recortar(String texto, int maximo) {
+        if (texto == null) return null;
+        return texto.length() <= maximo ? texto : texto.substring(0, maximo);
     }
 
     // ==========================================
@@ -336,17 +408,35 @@ public class PedidoService {
                         .stream()
                         .map(detalle -> new DetallePedidoResponse(
                                 detalle.getProductoId(),
+                                detalle.getNombreProducto(),
+                                detalle.getImagenUrl(),
                                 detalle.getCantidad(),
                                 detalle.getPrecioUnitario(),
                                 detalle.getSubtotal()
                         ))
                         .toList();
 
+        return construirRespuesta(pedido, productos);
+    }
+
+    private PedidoResponse construirRespuesta(
+            Pedido pedido,
+            List<DetallePedidoResponse> productos) {
+        int unidades = productos.stream()
+                .mapToInt(DetallePedidoResponse::cantidad)
+                .sum();
+        String resumen = productos.stream()
+                .map(p -> (p.nombre() == null ? "Articulo " + p.productoId() : p.nombre())
+                        + " x" + p.cantidad())
+                .collect(Collectors.joining(", "));
         return new PedidoResponse(
                 pedido.getIdPedido(),
+                pedido.getUsuarioNumRut(),
                 pedido.getFechaPedido(),
                 pedido.getEstado(),
                 pedido.getTotalAPagar(),
+                unidades,
+                resumen,
                 productos
         );
     }

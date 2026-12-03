@@ -63,6 +63,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Usuario usuario = usuarioRepository.findByEmail(email)
                         .orElse(null);
 
+                // Una sesion activa pierde el acceso al detectarse el bloqueo
+                if (usuario != null && usuario.isBloqueado()) {
+                    SecurityContextHolder.clearContext();
+                    response.sendError(
+                            HttpServletResponse.SC_FORBIDDEN,
+                            "Tu cuenta está bloqueada. Contacta con la tienda."
+                    );
+                    return;
+                }
                 if (usuario != null) {
 
                     String rol = usuario.getTipoUsuario()

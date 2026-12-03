@@ -48,8 +48,8 @@ class CompraServiceTest {
     @BeforeEach void preparar() {
         pendientes.deleteAll(); detalles.deleteAll(); pedidos.deleteAll(); lineas.deleteAll(); carritos.deleteAll();
         reset(catalogo);
-        when(catalogo.obtenerProducto(1)).thenReturn(new ProductoCatalogoResponse(1, "Figura", "Madera", new BigDecimal("8000"), 10, "S"));
-        when(catalogo.obtenerProducto(2)).thenReturn(new ProductoCatalogoResponse(2, "Mortero", "Piedra", new BigDecimal("15000"), 10, "S"));
+        when(catalogo.obtenerProducto(1)).thenReturn(new ProductoCatalogoResponse(1, "Figura", "Madera", new BigDecimal("8000"), 10, "S", null));
+        when(catalogo.obtenerProducto(2)).thenReturn(new ProductoCatalogoResponse(2, "Mortero", "Piedra", new BigDecimal("15000"), 10, "S", null));
         Carrito carrito = new Carrito(); carrito.setUsuarioNumRut(12345678); carrito = carritos.saveAndFlush(carrito);
         carritoId = carrito.getIdCarrito();
         for (int id : List.of(1, 2)) {
@@ -61,6 +61,10 @@ class CompraServiceTest {
     @Test void compraEnviaLoteCompletoYConfirmaPedidoConCarritoVacio() {
         PedidoResponse respuesta = compras.crearPedido(12345678);
         assertEquals(new BigDecimal("31000"), respuesta.totalAPagar());
+        // El historial conserva el nombre del articulo y el resumen como en la app
+        assertEquals(3, respuesta.unidades());
+        assertEquals("Figura x2, Mortero x1", respuesta.resumen());
+        assertEquals("Figura", compras.obtenerMisPedidos(12345678).get(0).productos().get(0).nombre());
         assertEquals(1, pedidos.count()); assertTrue(lineas.findByCarrito_IdCarrito(carritoId).isEmpty());
         assertEquals(0, pendientes.count());
         verify(catalogo).descontarStock(anyString(), eq(List.of(new LineaStock(1, 2), new LineaStock(2, 1))));

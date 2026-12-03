@@ -21,9 +21,17 @@ public class DetallePedido {
     @Column(name = "cantidad", nullable = false)
     private Integer cantidad;
 
+    // Copia del nombre e imagen al momento de comprar: el historial
+    // se conserva aunque el articulo se edite o elimine del catalogo
+    @Column(name = "nombre_producto", length = 100)
+    private String nombreProducto;
+
+    @Column(name = "imagen_url", length = 255)
+    private String imagenUrl;
+
     @Column(
             name = "precio_unitario",
-            precision = 6,
+            precision = 10,
             scale = 0,
             nullable = false
     )
@@ -31,13 +39,29 @@ public class DetallePedido {
 
     @Column(
             name = "subtotal",
-            precision = 6,
+            precision = 10,
             scale = 0,
             nullable = false
     )
     private BigDecimal subtotal;
 
     public DetallePedido() {
+    }
+
+    public String getNombreProducto() {
+        return nombreProducto;
+    }
+
+    public void setNombreProducto(String nombreProducto) {
+        this.nombreProducto = nombreProducto;
+    }
+
+    public String getImagenUrl() {
+        return imagenUrl;
+    }
+
+    public void setImagenUrl(String imagenUrl) {
+        this.imagenUrl = imagenUrl;
     }
 
     public Integer getProductoId() {

@@ -22,7 +22,7 @@ public class Pedido {
 
     @Column(
             name = "total_a_pagar",
-            precision = 6,
+            precision = 10,
             scale = 0,
             nullable = false
     )

@@ -45,6 +45,17 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/error").permitAll()
 
+                // Documentacion Swagger
+                .requestMatchers(
+                    "/swagger-ui.html",
+                    "/swagger-ui/**",
+                    "/v3/api-docs",
+                    "/v3/api-docs/**"
+                ).permitAll()
+
+                // Mi cuenta: cualquier usuario autenticado
+                .requestMatchers("/api/usuarios/me").authenticated()
+
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/usuarios/registro",

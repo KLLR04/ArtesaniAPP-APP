@@ -11,7 +11,7 @@ public class Categoria {
     @Column(name = "id_categoria")
     private Integer idCategoria;
 
-    @Column(name = "nombre", length = 50, nullable = false)
+    @Column(name = "nombre", length = 60, nullable = false)
     private String nombre;
 
     @Column(name = "descripcion", length = 100, nullable = false)

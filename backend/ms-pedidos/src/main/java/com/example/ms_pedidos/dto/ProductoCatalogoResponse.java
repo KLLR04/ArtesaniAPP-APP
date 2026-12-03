@@ -8,6 +8,7 @@ public record ProductoCatalogoResponse(
         String descripcion,
         BigDecimal precio,
         Integer stock,
-        String disponibilidad
+        String disponibilidad,
+        String imagenUrl
 ) {
 }

@@ -14,7 +14,8 @@ public class Usuario {
     @Column(name = "dv_rut", length = 1, nullable = false)
     private String dvRut;
 
-    @Column(name = "nombre", length = 30, nullable = false)
+    // La app admite nombres de 2 a 80 caracteres
+    @Column(name = "nombre", length = 80, nullable = false)
     private String nombre;
 
     @Column(name = "apellido", length = 30, nullable = false)
@@ -31,8 +32,26 @@ public class Usuario {
     private TipoUsuario tipoUsuario;
 
     @ManyToOne
-    @JoinColumn(name = "DIRECCION_id_direccion", nullable = false)
+    // La app registra sin direccion, por eso es opcional
+    @JoinColumn(name = "DIRECCION_id_direccion")
     private Direccion direccion;
+
+    // El administrador puede bloquear y habilitar clientes desde la app
+    @Column(name = "bloqueado", nullable = false)
+    private boolean bloqueado;
+
+    public boolean isBloqueado() {
+        return bloqueado;
+    }
+
+    public void setBloqueado(boolean bloqueado) {
+        this.bloqueado = bloqueado;
+    }
+
+    public boolean esAdministrador() {
+        return tipoUsuario != null
+                && "ADMINISTRADOR".equalsIgnoreCase(tipoUsuario.getDescripcion());
+    }
 
     public Usuario() {
     }

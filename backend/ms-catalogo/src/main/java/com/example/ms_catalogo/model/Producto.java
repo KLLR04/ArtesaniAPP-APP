@@ -13,13 +13,13 @@ public class Producto {
     @Column(name = "id_producto")
     private Integer idProducto;
 
-    @Column(name = "nombre", length = 50, nullable = false)
+    @Column(name = "nombre", length = 100, nullable = false)
     private String nombre;
 
-    @Column(name = "descripcion", length = 100, nullable = false)
+    @Column(name = "descripcion", length = 500, nullable = false)
     private String descripcion;
 
-    @Column(name = "precio", precision = 6, scale = 0, nullable = false)
+    @Column(name = "precio", precision = 10, scale = 0, nullable = false)
     private BigDecimal precio;
 
     @Column(name = "stock", nullable = false)
@@ -27,6 +27,10 @@ public class Producto {
 
     @Column(name = "disponibilidad", length = 1, nullable = false)
     private String disponibilidad;
+
+    // Ruta de la imagen del articulo (la app permite elegir una imagen por producto)
+    @Column(name = "imagen_url", length = 255)
+    private String imagenUrl;
 
     @ManyToOne
     @JoinColumn(name = "CATEGORIA_id_categoria", nullable = false)
@@ -89,5 +93,13 @@ public class Producto {
 
     public void setCategoria(Categoria categoria) {
         this.categoria = categoria;
+    }
+
+    public String getImagenUrl() {
+        return imagenUrl;
+    }
+
+    public void setImagenUrl(String imagenUrl) {
+        this.imagenUrl = imagenUrl;
     }
 }
