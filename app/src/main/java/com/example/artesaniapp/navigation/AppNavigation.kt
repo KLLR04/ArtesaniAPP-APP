@@ -46,7 +46,12 @@ fun AppNavigation(tienda: TiendaViewModel = viewModel()) {
     var consulta by rememberSaveable { mutableStateOf("") }
     val entradaActual by navController.currentBackStackEntryAsState()
 
-    LaunchedEffect(entradaActual) { tienda.limpiarAvisos() }
+    LaunchedEffect(entradaActual) {
+        tienda.limpiarAvisos()
+        // Al abrir una pantalla con datos se piden actualizados al backend
+        if (entradaActual?.destination?.route in setOf(Routes.HOME, Routes.CARRITO, Routes.INFORMACION,
+                Routes.ADMIN, Routes.ADMIN_USUARIOS)) tienda.recargar()
+    }
 
     fun abrirSesion(administrador: Boolean) {
         navController.navigate(if (administrador) Routes.ADMIN else Routes.HOME) {
@@ -122,7 +127,7 @@ fun AppNavigation(tienda: TiendaViewModel = viewModel()) {
         }
         composable(Routes.REGISTRO) {
             RegistroUsuarioScreen(tienda.ocupado, tienda.error,
-                { nombre, correo, clave -> tienda.registrar(nombre, correo, clave) { abrirSesion(false) } },
+                { rut, nombre, correo, clave -> tienda.registrar(rut, nombre, correo, clave) { abrirSesion(false) } },
                 { navController.popBackStack() })
         }
         composable(Routes.RECUPERACION) {
@@ -198,7 +203,7 @@ fun AppNavigation(tienda: TiendaViewModel = viewModel()) {
             LaunchedEffect(id) {
                 if (esCliente) try { pedido = tienda.buscarPedido(id) }
                 catch (cancelacion: kotlinx.coroutines.CancellationException) { throw cancelacion }
-                catch (_: IllegalArgumentException) { pedido = null }
+                catch (_: Exception) { pedido = null }
                 finally { cargando = false }
             }
             if (esCliente) ConfirmacionScreen(
