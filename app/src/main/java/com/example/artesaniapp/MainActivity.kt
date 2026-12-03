@@ -4,13 +4,11 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.artesaniapp.navigation.AppNavigation
 import com.example.artesaniapp.ui.theme.ArtesaniAPPTheme
 
 class MainActivity : ComponentActivity() { // Define nuestra actividad principal usando la base que proporciona Android
@@ -25,13 +23,7 @@ class MainActivity : ComponentActivity() { // Define nuestra actividad principal
         setContent {
             //Esto sera el contenido dentro de la pantalla {}
             ArtesaniAPPTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Ale & Leo",
-                        modifier = Modifier.padding(innerPadding)
-                        //Deja alrededor del saludo los espacios calculados por Scaffold.
-                    )
-                }
+                AppNavigation()
             }
         }
     }
