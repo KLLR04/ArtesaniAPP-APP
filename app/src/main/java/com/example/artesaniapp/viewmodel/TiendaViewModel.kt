@@ -1,42 +1,41 @@
 package com.example.artesaniapp.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.artesaniapp.database.AppDatabase
-import com.example.artesaniapp.repository.TiendaRepository
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CancellationException
-import com.example.artesaniapp.repository.AdministracionRepository
-import com.example.artesaniapp.data.CatalogoProductos
-import com.example.artesaniapp.model.UsuarioTienda
 import com.example.artesaniapp.model.ArticuloTienda
-import android.net.Uri
+import com.example.artesaniapp.model.UsuarioTienda
+import com.example.artesaniapp.repository.TiendaApiRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
+// ==========================================
+// Estado de la tienda. Los datos vienen del backend (API Gateway);
+// Room ya no se usa como fuente de datos.
+// ==========================================
 class TiendaViewModel(application: Application) : AndroidViewModel(application) {
-    private val administracion = AdministracionRepository(AppDatabase.getDatabase(application), application)
-    private val repository = TiendaRepository(AppDatabase.getDatabase(application), administracion)
-    private var observarSesion: Job? = null
+    private val repository = TiendaApiRepository(application)
+    private var vigilarSesion: Job? = null
+
     var usuario by mutableStateOf<UsuarioTienda?>(null)
         private set
-    var listo by mutableStateOf(false)
+    // La app ya no necesita preparar una base local
+    var listo by mutableStateOf(true)
         private set
-    val catalogo = repository.catalogo.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CatalogoProductos.productos)
-    val articulos = administracion.articulos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val usuarios = administracion.usuarios.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val carrito = repository.carrito.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
-    val pedidos = repository.pedidos.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList()
-    )
+    val catalogo = repository.catalogo
+    val articulos = repository.articulos
+    val usuarios = repository.usuarios
+    val carrito = repository.carrito
+    val pedidos = repository.pedidos
+
     var ocupado by mutableStateOf(false)
         private set
     var mensaje by mutableStateOf("")
@@ -44,52 +43,69 @@ class TiendaViewModel(application: Application) : AndroidViewModel(application) 
     var error by mutableStateOf("")
         private set
 
-    init { ejecutar { administracion.preparar(); listo = true } }
-
     private fun activarSesion(cuenta: UsuarioTienda) {
         usuario = cuenta
-        repository.cuenta.value = cuenta.correo
-        observarSesion?.cancel()
-        observarSesion = viewModelScope.launch {
-            administracion.usuario.collect { actual ->
-                if (actual?.correo == cuenta.correo) {
-                    if (actual.bloqueado) {
-                        administracion.cerrarSesion()
-                        repository.cuenta.value = ""
-                        usuario = null
-                        error = "Tu cuenta está bloqueada. Contacta con la tienda."
-                    } else usuario = actual
+        vigilarSesion?.cancel()
+        // Igual que antes: si el administrador bloquea la cuenta, la sesion activa se cierra
+        vigilarSesion = viewModelScope.launch {
+            while (isActive) {
+                delay(15_000)
+                if (!repository.cuentaSigueHabilitada()) {
+                    repository.cerrarSesion()
+                    usuario = null
+                    error = "Tu cuenta está bloqueada. Contacta con la tienda."
+                    break
                 }
             }
         }
     }
+
     fun ingresar(correo: String, clave: String, onListo: (Boolean) -> Unit) = ejecutar {
-        check(listo) { "Espera mientras se prepara la tienda" }
-        val cuenta = administracion.ingresar(correo, clave)
+        val cuenta = repository.ingresar(correo, clave)
         activarSesion(cuenta)
         onListo(cuenta.administrador)
     }
-    fun registrar(nombre: String, correo: String, clave: String, onListo: () -> Unit) = ejecutar {
-        activarSesion(administracion.registrar(nombre, correo, clave))
+
+    fun registrar(rut: String, nombre: String, correo: String, clave: String, onListo: () -> Unit) = ejecutar {
+        activarSesion(repository.registrar(rut, nombre, correo, clave))
         onListo()
     }
+
     fun cerrarSesion() {
-        observarSesion?.cancel()
-        administracion.cerrarSesion()
-        repository.cuenta.value = ""
+        vigilarSesion?.cancel()
+        repository.cerrarSesion()
         usuario = null
         limpiarAvisos()
     }
+
+    // Vuelve a pedir los datos al servidor (al abrir una pantalla)
+    fun recargar() {
+        val cuenta = usuario ?: return
+        viewModelScope.launch {
+            try {
+                repository.recargarCatalogo()
+                if (cuenta.administrador) repository.recargarUsuarios()
+                else { repository.recargarCarrito(); repository.recargarPedidos() }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                // Si falla, se mantienen los datos que ya se mostraban
+            }
+        }
+    }
+
     fun guardarArticulo(articulo: ArticuloTienda, imagen: Uri?, onListo: () -> Unit) = ejecutar {
-        administracion.guardar(articulo, imagen)
+        repository.guardar(articulo, imagen)
         onListo()
     }
+
     fun eliminarArticulo(id: Int) = ejecutar {
-        administracion.eliminar(id)
+        repository.eliminarArticulo(id)
         mensaje = "Artículo eliminado"
     }
+
     fun bloquearUsuario(correo: String, bloquear: Boolean) = ejecutar {
-        administracion.bloquear(correo, bloquear)
+        repository.bloquear(correo, bloquear)
         mensaje = if (bloquear) "Usuario bloqueado" else "Usuario habilitado"
     }
 

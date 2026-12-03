@@ -38,7 +38,11 @@ fun ConfirmacionScreen(
     }
 }
 
-fun fechaPedido(fecha: Long): String = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date(fecha))
+// Los pedidos del backend guardan solo la fecha (DATE en el MER): sin hora se muestra solo el dia
+fun fechaPedido(fecha: Long): String {
+    val formato = if (SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(fecha)) == "00:00") "dd/MM/yyyy" else "dd/MM/yyyy HH:mm"
+    return SimpleDateFormat(formato, Locale.getDefault()).format(Date(fecha))
+}
 
 @Preview(showBackground = true)
 @Composable
