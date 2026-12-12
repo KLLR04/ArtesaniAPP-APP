@@ -1,40 +1,96 @@
-# ArtesaniAPP · CRUD de administración
+# ArtesaniApp
 
-Esta versión parte del código fuente del RAR ArtesaniAPP-Entrega-Profesor entregado por el estudiante. Conserva la tienda de esa versión y añade un panel de administración separado.
+Aplicación Android para una tienda de artesanías chilenas, con un panel de
+administración y un backend de microservicios que la alimenta por una API REST.
 
-## Ejecutar
+Este repositorio contiene **los dos códigos fuente** de la entrega:
 
-Extraer ArtesaniAPP y abrir la carpeta en Android Studio. Usar el JDK de Android Studio, sincronizar Gradle y ejecutar app en Android API 24 o superior. La compilación utiliza SDK 37.
+| Carpeta | Qué es |
+|---|---|
+| `app/` | **Aplicación móvil** (Android, Kotlin + Jetpack Compose). Consume la API. |
+| `backend/` | **API backend** (Spring Boot, arquitectura de microservicios). |
 
-## Cuentas iniciales
+---
 
-Administrador: admin@artesaniapp.cl / Admin2026!
-Cliente: ale@artesaniapp.cl / 123456
+## Aplicación móvil (`app/`)
 
-Crear cuenta registra únicamente clientes. Los permisos no se eligen en el formulario.
+Tienda para el cliente (catálogo, búsqueda, carrusel, detalle, carrito, compra,
+historial y **lector QR**) y un panel de **administración** (CRUD de artículos y
+bloqueo de usuarios). La app ya **consume la API**: el catálogo, el inicio de
+sesión, los pedidos y las imágenes vienen del backend.
 
-## Administrador
+**Tecnologías**
 
-El acceso de administrador abre directamente su panel, sin las barras del cliente.
+- Kotlin · Jetpack Compose · Material 3
+- Navigation Compose (con animaciones de transición entre pantallas)
+- **Room** — base de datos local del dispositivo (datos que no dependen de la API)
+- **Retrofit** + Gson + OkHttp — consumo de la API REST
+- Lector QR con ML Kit (ZXing de respaldo)
+- Fuente propia Poppins, paleta vino `#722F37` / azul `#00008B` / blanco
 
-Artículos: listar, crear, editar y borrar. El formulario permite elegir una imagen desde los archivos de Android, escribir una categoría libre, nombre, precio en pesos chilenos y descripción opcional. Las imágenes se copian al almacenamiento interno para conservarlas aunque se retire el archivo original. Al borrar, el artículo se retira también de los carritos; los pedidos anteriores conservan su resumen.
+**Dónde vive el consumo de la API** (carpeta `app/src/main/java/com/example/artesaniapp/`)
 
-Usuarios: buscar clientes, bloquearlos y volver a habilitarlos. Una cuenta bloqueada no puede iniciar sesión y una sesión activa pierde el acceso al detectarse el bloqueo.
+- `api/` — interfaces Retrofit (`ArtesaniApi`, `ClienteApi`, `ModelosApi`) y el cliente HTTP con el token JWT
+- `repository/TiendaApiRepository.kt` — habla con la API y entrega los datos a la interfaz
 
-## Cliente
+**Dirección de la API**
 
-El cliente mantiene el catálogo, búsqueda, carrusel, detalle, carrito, compra local, historial y navegación de la versión base. No dispone de botones ni acceso a pantallas administrativas. Los artículos del catálogo provienen de Room y reflejan los cambios del administrador.
+La URL base es la única línea que cambia según dónde corra el backend. Por
+defecto apunta a `http://10.0.2.2:8080/` (el PC visto desde el emulador de
+Android). Para un teléfono físico, define en `gradle.properties`:
 
-## Datos
+```
+artesaniapp.apiUrl=http://IP_DEL_PC:8080/
+```
 
-Room conserva usuarios, artículos, categorías, imágenes referenciadas, carritos y pedidos. Los carritos y pedidos se separan por cuenta. Las migraciones conservan los datos de las versiones anteriores. No hay conexión a una API ni sincronización entre instalaciones; las operaciones administrativas y los bloqueos son locales al dispositivo.
+**Correr la app**
 
-## QR y pruebas
+Abrir la carpeta `app/` (o la raíz) en Android Studio, usar el JDK de Android
+Studio, sincronizar Gradle y ejecutar en un emulador o teléfono con Android 7
+(API 24) o superior. Compila con SDK 37.
 
-Se conserva el lector QR de la versión base. Las pruebas instrumentadas están en app/src/androidTest; su proveedor de imagen de prueba no forma parte del APK de la aplicación.
+---
 
-## Estilo y cuenta del cliente
+## Backend (`backend/`)
 
-La interfaz utiliza SansSerif, barras vino, tarjetas blancas y acciones principales azules. Los colores se mantienen al cambiar el tema del teléfono. Las vistas previas utilizan el mismo tema.
+API REST en **Spring Boot** con arquitectura de **microservicios**. Cada
+microservicio tiene su propia base de datos (patrón *database-per-service*).
 
-El icono Información abre Mi cuenta: avatar, nombre, correo de la sesión y compras recientes con miniatura, fecha y total. Al comprar se guardan el nombre y la referencia de la imagen del artículo para conservarlos en el historial aunque después se edite o elimine del catálogo. La migración a Room 4 conserva los datos anteriores.
+| Servicio | Puerto | Para qué |
+|---|---|---|
+| `eureka-server` | 8761 | Descubrimiento de servicios (registro) |
+| `api-gateway` | 8080 | Puerta de entrada única; la app solo habla con este |
+| `ms-usuario` | 8081 | Usuarios, registro, login, JWT, bloqueo (`db_usuarios`) |
+| `ms-catalogo` | 8082 | Artículos, categorías, imágenes, stock (`db_catalogo`) |
+| `ms-pedidos` | 8083 | Carritos y pedidos (`db_pedidos`) |
+
+**Seguridad**
+
+- Contraseñas cifradas con **BCrypt** (no se guardan en texto plano)
+- Autenticación con **JWT** (token que la app envía en cada petición)
+
+**Base de datos**
+
+MySQL/MariaDB en el puerto **3308** (usuario `root`, sin contraseña en
+desarrollo). Las bases `db_usuarios`, `db_catalogo` y `db_pedidos` se crean solas
+al arrancar.
+
+**Correr el backend** (requiere Java 17 y MySQL en 3308)
+
+Arrancar en este orden, cada uno con `mvnw spring-boot:run` desde su carpeta:
+
+1. `eureka-server` (esperar ~30 s a que registre)
+2. `ms-usuario`, `ms-catalogo`, `ms-pedidos`
+3. `api-gateway`
+
+> Las variables `JWT_SECRET` e `INTERNAL_API_KEY` tienen un valor por defecto
+> solo para desarrollo; en producción deben definirse como variables de entorno.
+
+---
+
+## Cuentas iniciales (para probar)
+
+- **Administrador:** `admin@artesaniapp.cl` / `Admin2026!`
+- **Cliente:** `ale@artesaniapp.cl` / `123456`
+
+Crear cuenta desde la app registra únicamente clientes.
